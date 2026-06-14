@@ -5,6 +5,28 @@ export interface Profile {
 	avatar: string;
 }
 
+export interface Post {
+	text: string;
+	createdAt: string;
+}
+
+/** Get recent posts for a DID */
+export async function getRecentPosts(did: string, limit = 3): Promise<Post[]> {
+	try {
+		const res = await fetch(
+			`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${did}&limit=${limit}&filter=posts_no_replies`
+		);
+		if (!res.ok) return [];
+		const json = await res.json();
+		return (json.feed || []).map((item: any) => ({
+			text: item.post?.record?.text || '',
+			createdAt: item.post?.record?.createdAt || ''
+		})).filter((p: Post) => p.text.length > 0);
+	} catch {
+		return [];
+	}
+}
+
 export async function resolveHandle(handle: string): Promise<string> {
 	const res = await fetch(
 		`https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(handle)}`

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { game } from './game.svelte';
-	import { resolveHandle, getMutualFollows, getProfile, avatarUrl } from './api';
+	import { resolveHandle, getMutualFollows, getProfile, avatarUrl, getRecentPosts } from './api';
+	import { speak, ttsAvailable } from './tts';
 	import { onMount } from 'svelte';
 
 	let handleInput = $state('norvid-studies.bsky.social');
@@ -48,7 +49,8 @@
 					textureUrl: profile.avatar || null,
 					screenX: 0,
 					screenY: 0,
-					behindCamera: false
+					behindCamera: false,
+					posts: []
 				};
 			});
 
@@ -56,6 +58,15 @@
 			game.score = 0;
 			game.playerPosition = { x: 0, z: 0 };
 			game.state = 'playing';
+
+			// Fire-and-forget: fetch recent posts for each orb
+			if (ttsAvailable()) {
+				game.orbs.forEach((orb, i) => {
+					getRecentPosts(orb.profile.did).then(posts => {
+						game.orbs[i] = { ...game.orbs[i], posts: posts.map(p => p.text) };
+					});
+				});
+			}
 		} catch (e: any) {
 			game.error = e.message || 'Something went wrong';
 			game.state = 'input';
@@ -131,6 +142,11 @@
 	onMount(() => {
 		// Expose startGame for testing
 		(window as any).__startGame = startGame;
+
+		// TTS callback: speak posts when an orb is collected
+		game._onCollect = (handle: string, text: string) => {
+			speak(`${handle} says: ${text}`);
+		};
 
 		if ((window as any).__joystick) {
 			(window as any).__joystick(0, 0);
