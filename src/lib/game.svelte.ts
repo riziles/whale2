@@ -11,6 +11,7 @@ export interface OrbData {
 	screenX: number;
 	screenY: number;
 	behindCamera: boolean;
+	posts: string[];
 }
 
 	// Shared keyboard state (non-reactive plain object for useTask polling)
@@ -50,11 +51,19 @@ class GameStore {
 		if (orb && !orb.collected) {
 			orb.collected = true;
 			this.score++;
+
+			// Speak the orb's latest post
+			if (orb.posts.length > 0 && this._onCollect) {
+				this._onCollect(orb.profile.handle, orb.posts[0]);
+			}
+
 			if (this.score >= this.targetOrbs) {
 				this.state = 'complete';
 			}
 		}
 	}
+
+	_onCollect: ((handle: string, text: string) => void) | null = null;
 }
 
 export const game = new GameStore();
