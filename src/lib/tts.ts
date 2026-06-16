@@ -1,6 +1,7 @@
 /**
  * Browser TTS wrapper. Speaks posts via SpeechSynthesis.
- * Works in all modern browsers, no API keys needed.
+ * Works in all modern browsers, no API keys required.
+ * Uses a queue so messages play in order without interrupting each other.
  */
 
 const VOICE_PREFS = [
@@ -8,6 +9,9 @@ const VOICE_PREFS = [
 	'Zira', 'David', 'Mark', // Windows
 	'Google UK English Female', 'Google US English', // Chrome
 ];
+
+const queue: string[] = [];
+let speaking = false;
 
 function findVoice(): SpeechSynthesisVoice | null {
 	const voices = speechSynthesis.getVoices();
@@ -19,11 +23,13 @@ function findVoice(): SpeechSynthesisVoice | null {
 	return voices[0];
 }
 
-export function speak(text: string) {
-	if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-
-	// Cancel any current speech
-	speechSynthesis.cancel();
+function playNext() {
+	if (queue.length === 0) {
+		speaking = false;
+		return;
+	}
+	speaking = true;
+	const text = queue.shift()!;
 
 	const utterance = new SpeechSynthesisUtterance(text);
 	utterance.rate = 0.95;
@@ -33,7 +39,16 @@ export function speak(text: string) {
 	const voice = findVoice();
 	if (voice) utterance.voice = voice;
 
+	utterance.onend = () => playNext();
+	utterance.onerror = () => playNext(); // skip on error, continue queue
+
 	speechSynthesis.speak(utterance);
+}
+
+export function speak(text: string) {
+	if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+	queue.push(text);
+	if (!speaking) playNext();
 }
 
 /** Check if TTS is supported */
